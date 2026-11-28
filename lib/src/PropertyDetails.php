@@ -3,6 +3,7 @@
 namespace app\src;
 
 use app\assets\DB;
+use app\assets\Mailer;
 
 class PropertyDetails
 {
@@ -231,14 +232,19 @@ class PropertyDetails
                 </body>
                 </html>
             ";
-            $headers = "MIME-Version: 1.0" . "\r\n";
-            $headers .= "Content-type: text/html; charset=UTF-8" . "\r\n";
-            $headers .= "From: {$this->setName()} {$this->setEmail()}";
 
-            if (mail($recepientEmail, $subject, $message, $headers)) {
+            // Send the request to the property owner. The From address is the
+            // verified sender from Config.php; the visitor's address is set
+            // as Reply-To so the owner can reply directly to the visitor.
+            $mailSent = Mailer::send($recepientEmail, $subject, $message, [
+                'replyTo'     => $this->setEmail(),
+                'replyToName' => $this->setName(),
+            ]);
+
+            if ($mailSent) {
                 displayMessage("Your message has been sent successfully. You would be contacted by the property owner as soon as possible. Thanks for using HousingQuest!");
             } else {
-                displayMessage("Your message was not sent successfully. Please try again.");
+                displayMessage("Your message was not sent successfully: " . Mailer::getLastError() . " Please try again.");
             }
         } else {
             displayMessage("Fill out the form below and the owner of the apartment would reach out to you.", "h3");

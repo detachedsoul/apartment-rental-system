@@ -3,6 +3,7 @@
 namespace app\src;
 
 use app\assets\DB;
+use app\assets\Mailer;
 
 class ForgotPassword
 {
@@ -27,7 +28,7 @@ class ForgotPassword
 
             // Check if a email or phone number was entered and displays the appropriate feedback
             if (is_empty($this->setPhoneEmail())) {
-                displayMessage("text-rose-500", "<span class='font-bold'>Email or Phone Number</span> field is required.");
+                displayMessage("<span class='font-bold'>Email or Phone Number</span> field is required.", "text-rose-500");
 
                 return;
             }
@@ -56,38 +57,41 @@ class ForgotPassword
                 $this->con->update("landlords", "password = ?", "WHERE phone = ? OR email = ?", ...$userCheckParams);
 
                 $receipientMail = $checkIfUserExists->fetch_object()->email;
-                $subject = "Password Reset Successful";
-                $message = "
-                    <html>
-                        <head>
-                            <title>Password Reset Successful</title>
-                        </head>
-                        <body>
-                            <p>
-                                Your password was currently reset.
-                            </p>
-                            <p>
-                                 Use <b>{$newPassword}</b> to access your portal.
-                            </p>
-                            <p>
-                                You can change this later in the settings section of your portal.
-                            </p>
-                        </body>
-                    </html>
-                ";
-                $message = wordwrap($message, 70);
-                $headers = "MIME-Version: 1.0" . "\r\n";
-                $headers .= "Content-type: text/html; charset=UTF-8" . "\r\n";
-                $headers .= "From: Wisdom Ojimah ojimahwisdom@gmail.com";
 
-                if (mail($receipientMail, $subject, $message, $headers)) {
+                $mailSent = Mailer::send(
+                    $receipientMail,
+                    "Password Reset Successful",
+                    "
+                        <html>
+                            <head>
+                                <title>Password Reset Successful</title>
+                            </head>
+                            <body>
+                                <p>
+                                    Your password was currently reset.
+                                </p>
+                                <p>
+                                     Use <b>{$newPassword}</b> to access your portal.
+                                </p>
+                                <p>
+                                    You can change this later in the settings section of your portal.
+                                </p>
+                            </body>
+                        </html>
+                    "
+                );
+
+                if ($mailSent) {
                     displayMessage("Password reset successfully. Please check your email for the new password. If you can't find the mail please check your spam or trash folder.", "text-green-500");
 
                     $this->phoneEmail = "";
 
                     header("Refresh: 5, /login", false, 301);
                 } else {
-                    displayMessage("Password reset failed. Please try again.", "text-rose-500");
+                    displayMessage(
+                        "Your password was reset, but the email containing the new password could not be delivered: " . Mailer::getLastError() . " Please try resetting again or contact support.",
+                        "text-rose-500"
+                    );
                 }
             }
         } else {
