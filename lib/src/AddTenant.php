@@ -3,6 +3,7 @@
 namespace app\src;
 
 use app\assets\DB;
+use app\assets\Mailer;
 
 class AddTenant
 {
@@ -130,26 +131,33 @@ class AddTenant
             ";
 
             $message = wordwrap($message, 70);
-            $headers = "MIME-Version: 1.0" . "\r\n";
-            $headers .= "Content-type: text/html; charset=UTF-8" . "\r\n";
-            $headers .= "From: {$_SESSION['user']} {$getPropertyOwnerEmail}";
 
-            if (mail($this->userEmail, $subject, $message, $headers)) {
-                $addTenant = $this->con->insert("tenants", ["tenant_name", "agreement_date", "property_bought", "property_id", "landlord"], ...[$this->tenantName, $this->agreementDate, $this->propertyBought, $getSpecificID, $this->ownerID]);
+            // Record the tenant and transaction first, then attempt to send
+            // the confirmation email. Email delivery is best-effort and must
+            // not block a successful transaction.
+            $addTenant = $this->con->insert("tenants", ["tenant_name", "agreement_date", "property_bought", "property_id", "landlord"], ...[$this->tenantName, $this->agreementDate, $this->propertyBought, $getSpecificID, $this->ownerID]);
 
-                $tenantID = $this->con->lastID();
+            $tenantID = $this->con->lastID();
 
-                $addTransactionHistory = $this->con->insert("transaction", ["buyer_name", "payment_date", "amount", "property_id", "tenant_id"], ...[$this->tenantName, $this->agreementDate, $this->amountPaid, $getSpecificID, $tenantID]);
+            $addTransactionHistory = $this->con->insert("transaction", ["buyer_name", "payment_date", "amount", "property_id", "tenant_id"], ...[$this->tenantName, $this->agreementDate, $this->amountPaid, $getSpecificID, $tenantID]);
 
-                $this->con->update("properties", "status = 'taken'", "WHERE id = ?", ...[$getSpecificID]);
+            $this->con->update("properties", "status = 'taken'", "WHERE id = ?", ...[$getSpecificID]);
 
-                displayMessage("Tenant added successfully.", "text-green-500 header text-xl text-center mb-4 lg:col-span-12 dark:text-green-500");
+            $mailSent = Mailer::send($this->userEmail, $subject, $message, [
+                'replyTo'     => $getPropertyOwnerEmail,
+                'replyToName' => $_SESSION['user'],
+            ]);
 
-                header("Refresh: 3, /admin/tenants", true, 301);
+            if ($mailSent) {
+                displayMessage("Tenant added successfully. A confirmation email has been sent to {$this->userEmail}.", "text-green-500 header text-xl text-center mb-4 lg:col-span-12 dark:text-green-500");
             } else {
-                displayMessage("There was an error completing this operation. Please <a class='text-sky-500 hover:underline focus:underline underline-offset-[7px]' href='/admin/add-tenant'>try again</a>", "header text-xl text-center mb-4 lg:col-span-12 text-rose-500 dark:text-rose-500");
+                displayMessage(
+                    "Tenant added successfully, but the confirmation email could not be delivered: " . Mailer::getLastError() . " You may contact {$this->userEmail} manually.",
+                    "text-amber-500 header text-xl text-center mb-4 lg:col-span-12 dark:text-amber-500"
+                );
             }
 
+            header("Refresh: 3, /admin/tenants", true, 301);
         } else {
             $this->getTenantForm();
         }

@@ -110,8 +110,32 @@ The aim of this work is to ease the process of searching for suitable accomodati
 - Admin profile management (names, emails, phone numbers, profile picture, etc can be changed anytime)
 - Other features that make usage of this system enjoyable
 
-### N/B
-Due to free hosting limitations, PHP's mail functionality might be disabled making it impossible to receive emails. You can alternatively use PHPMailer (you can contact me if you don't know how to set it up).
+### Email setup (important for free hosting)
+
+Free shared hosts (InfinityFree, 000webhost, ProFreeHost, e.t.c.) disable PHP's `mail()` function, so emails sent with it never leave the server. This system therefore ships with its own tiny mailer (`lib/assets/Mailer.php`) that sends email through the **Brevo (formerly Sendinblue) HTTPS API** instead — just an ordinary outbound HTTPS request on port 443, which every host allows. It uses no Composer packages and no SMTP ports. Brevo's free plan allows **300 emails per day** at no cost.
+
+Setup takes about five minutes:
+
+1. Create a free Brevo account at [https://www.brevo.com](https://www.brevo.com) — no credit card required.
+2. Verify the address you want emails to come from under **Senders, Domains & Dedicated IPs → Senders**.
+3. Copy your API key (it starts with `xkeysib-`) from **SMTP & API → API Keys**.
+4. Open `lib/assets/Config.php` and fill in the `mailer` section:
+
+    ```php
+    'mailer' => [
+        'provider'   => 'brevo',
+        'api_key'    => 'xkeysib-your-key-here',
+        'from_email' => 'you@example.com', // must match the sender you verified in Brevo
+        'from_name'  => 'HousingQuest',
+    ],
+    ```
+
+5. Upload the updated files to your host, visit `/mail-test` (or `mail-test.php`) on your live site, click **Send test email**, and confirm it arrives. Then **delete `mail-test.php`** from the server.
+
+Notes:
+
+- Emails sent by the contact form and the "signify interest" form arrive with `Reply-To` set to the visitor's email address (the `From` address is your verified Brevo sender), so you can reply to visitors directly.
+- If no Brevo API key is configured, the mailer automatically falls back to PHP's native `mail()`, which is only useful on servers that actually allow it (e.g. XAMPP/Laragon locally).
 
 ## Installation
 
