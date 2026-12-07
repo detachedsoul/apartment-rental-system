@@ -2,7 +2,9 @@
 
 namespace app\src;
 
+use app\assets\Config;
 use app\assets\DB;
+use app\assets\Mailer;
 
 class ContactForm
 {
@@ -80,8 +82,7 @@ class ContactForm
                 return;
             }
 
-            // Send a welcome mail to the newly registered user
-            $receipientMail = "ojimahwisdom01@gmail.com";
+            // Send the message to the site admin through the configured mailer
             $subject = $this->setSubject();
             $messageBody = wordwrap($this->setMessage(), 70);
             $message = "
@@ -94,14 +95,19 @@ class ContactForm
                 </body>
                 </html>
             ";
-            $headers = "MIME-Version: 1.0" . "\r\n";
-            $headers .= "Content-type: text/html; charset=UTF-8" . "\r\n";
-            $headers .= "From: {$this->setName()} {$this->setEmail()}";
 
-            if (mail($receipientMail, $subject, $message, $headers)) {
+            // The From address is the verified sender from Config.php; the
+            // visitor's address is set as Reply-To so replies land in the
+            // visitor's inbox.
+            $mailSent = Mailer::send(Config::get('site/admin_email'), $subject, $message, [
+                'replyTo'     => $this->setEmail(),
+                'replyToName' => $this->setName(),
+            ]);
+
+            if ($mailSent) {
                 displayMessage("Your message has been sent successfully. Please be assured that we would address the issues raised ASAP!", "text-green-500");
             } else {
-                displayMessage("Your message was not sent successfully. Please try again.", "text-rose-500");
+                displayMessage("Your message was not sent successfully: " . Mailer::getLastError() . " Please try again.", "text-rose-500");
             }
         } else {
             displayMessage("Get In Touch With Us", "text-center header text-2xl", "h3");
