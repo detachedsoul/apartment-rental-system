@@ -3,6 +3,7 @@
 namespace app\src;
 
 use app\assets\DB;
+use app\assets\Mailer;
 
 class Register
 {
@@ -123,26 +124,24 @@ class Register
             $_SESSION['loggedUser'] = strtolower($setUserSession->name . $setUserSession->id);
 
             // Send a welcome mail to the newly registered user
-            $receipientMail = $this->setEmail();
-            $subject = "Registration Successful";
-            $messageBody = wordwrap("Registration was successful. Enjoy the HousingQuest platform from all of us at HousingQuest.", 70);
-            $message = "
-                <html>
-                <head>
-                    <title>Registration Successful</title>
-                </head>
-                <body>
-                    <p>
-                        {$messageBody}
-                    </p>
-                </body>
-                </html>
-            ";
-            $headers = "MIME-Version: 1.0" . "\r\n";
-            $headers .= "Content-type: text/html; charset=UTF-8" . "\r\n";
-            $headers .= "From: Wisdom Ojimah ojimahwisdom@gmail.com";
+            $mailSent = Mailer::send(
+                $this->setEmail(),
+                "Registration Successful",
+                "
+                    <html>
+                    <head>
+                        <title>Registration Successful</title>
+                    </head>
+                    <body>
+                        <p>
+                            Registration was successful. Enjoy the HousingQuest platform from all of us at HousingQuest.
+                        </p>
+                    </body>
+                    </html>
+                "
+            );
 
-            if (mail($receipientMail, $subject, $message, $headers)) {
+            if ($mailSent) {
                 displayMessage("Registration successful. You would be redirected to your dashboard shortly. Please check your mail for a confirmation message. If you can't find the mail please check your spam or trash folder.", "text-green-500");
             } else {
                 displayMessage("Registration successful. You would be redirected to your dashboard shortly.", "text-green-500");
